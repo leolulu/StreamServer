@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>视频直链 · StreamServer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./_ui/style.css">
+  <script src="./_ui/app.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="files" viewBox="0 0 24 24"><path d="M3 17V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v1M3 18l2.5-7h17L20 18a2.5 2.5 0 0 1-2.5 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="adjust" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 5v5h5M4 10a8 8 0 1 1 1 7"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1 6a3 3 0 0 1 3-3h5a3 3 0 0 1 2.2 1l1.8 2h7a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z"/><path fill="white" opacity=".3" stroke="none" d="M1 11a2 2 0 0 1 2-2h18a2 2 0 0 1 2 2v6a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3Z"/></symbol>
+  <symbol id="film" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="3.4"/><path d="m10 9 5 3-5 3Z" fill="currentColor" stroke-width="1.25"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a4.5 4.5 0 0 0 6.5.4l4-4a4.5 4.5 0 1 0-6.4-6.3L12 5M14 11a4.5 4.5 0 0 0-6.5-.4l-4 4a4.5 4.5 0 1 0 6.4 6.3L12 19"/></symbol>
+  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h.5"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+  <symbol id="edit" viewBox="0 0 24 24"><path d="m4 15 12-12a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L9 20l-6 1Zm10-10 5 5"/></symbol>
+  <symbol id="server" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h2M7 17.5h2"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+</svg>
+<header class="top"><div class="wrap top-row">
+  <div class="wordmark"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#3859ee"/><path d="M9 10h12M7 16h8M9 30h12M7 24h8" stroke="#becbff" stroke-width="2.5" stroke-linecap="round"/><path d="M18 10.5a1.6 1.6 0 0 1 2.5-1.3l13 9.5a1.6 1.6 0 0 1 0 2.6l-13 9.5a1.6 1.6 0 0 1-2.5-1.3Z" fill="#fff"/></svg>StreamServer</div>
+  <div class="top-actions">
+    <div class="online" role="status"><span id="dot"></span><span id="state">正在连接</span><span id="encoder"></span></div>
+    <a class="page-link" href="./tasks" target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>转码任务</a>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <h1>视频直链</h1>
+    <button class="origin" id="address" title="修改生成直链时使用的服务地址"><svg><use href="#server"/></svg><span id="host"></span><svg><use href="#edit"/></svg></button>
+  </div>
+  <div class="layout">
+    <section class="panel explorer">
+      <div class="panel-title">
+        <h2><svg><use href="#files"/></svg>共享目录</h2>
+        <div class="toolbar">
+          <label class="search"><svg><use href="#search"/></svg><input id="query" type="search" placeholder="搜索当前目录" aria-label="搜索当前目录" autocomplete="off"></label>
+          <button class="icon" id="reload" title="刷新目录" aria-label="刷新目录"><svg><use href="#refresh"/></svg></button>
+        </div>
+      </div>
+      <div class="path"><button class="icon" id="back" aria-label="上一级" title="上一级"><svg><use href="#up"/></svg></button><nav id="crumbs" aria-label="目录路径"></nav></div>
+      <div class="column-head"><span>名称</span><span>大小</span><span>直链</span></div>
+      <div id="rows" aria-label="文件列表" aria-live="polite"></div>
+      <div id="count"></div>
+    </section>
+    <section class="panel options" id="options">
+      <div class="panel-title"><h2><svg><use href="#adjust"/></svg>转码设置</h2><button class="light" id="restore"><svg><use href="#reset"/></svg>重置</button></div>
+      <div class="selected">
+        <div class="badge"><svg><use href="#film"/></svg></div>
+        <div class="selection"><strong id="name">请选择视频</strong><div id="meta">选择文件后可查看音轨和字幕轨</div></div>
+      </div>
+      <div class="grid" id="fields">
+        <div class="choice" id="resolution"></div>
+        <div class="choice" id="bitrate"></div>
+        <div class="choice" id="fps"></div>
+        <div class="choice" id="audio_bitrate"></div>
+        <div class="wide"><label for="audio">音轨</label><div class="select"><select id="audio" disabled><option>默认音轨</option></select><svg><use href="#down"/></svg></div></div>
+        <div class="wide"><label for="subtitle">字幕<span id="subHint"></span></label><div class="select"><select id="subtitle" disabled><option>不添加字幕</option></select><svg><use href="#down"/></svg></div></div>
+      </div>
+      <div class="output">
+        <div class="out-title"><label for="url">播放直链</label><span>HLS · M3U8</span></div>
+        <textarea rows="3" id="url" readonly spellcheck="false" placeholder="选择视频后自动生成链接"></textarea>
+        <div id="warning" role="alert" hidden></div>
+        <button class="primary" id="copyUrl" disabled><svg><use href="#copy"/></svg>复制直链</button>
+      </div>
+    </section>
+  </div>
+</main>
+<dialog id="subtitleDialog" aria-labelledby="subtitleTitle">
+  <div class="dialog-title"><h2 id="subtitleTitle">同目录的其他字幕</h2><button class="icon" id="closeSubtitles" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <label class="search"><svg><use href="#search"/></svg><input id="subtitleQuery" type="search" placeholder="搜索字幕文件名" aria-label="搜索字幕文件名" autocomplete="off"></label>
+  <div id="subtitleList"></div>
+</dialog>
+<dialog id="dialog">
+  <div class="dialog-title"><h2>直链服务地址</h2><button class="icon" id="closeDialog" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
+  <p>默认使用当前网页的地址。要在另一台设备上播放，可填写那台设备能访问的服务地址。这里只更改生成的链接。</p>
+  <input type="url" id="base" aria-label="服务地址" spellcheck="false">
+  <div id="badBase" role="alert" hidden>请输入完整的 HTTP 或 HTTPS 地址，不包含参数或账号。</div>
+  <div class="actions"><button id="useCurrent" class="light">使用当前地址</button><button id="apply" class="primary">确定</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

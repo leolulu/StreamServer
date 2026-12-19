@@ -1,0 +1,9 @@
+StreamServer 运行组件
+
+Go 运行时及标准库的许可文本见 Go.txt。
+github.com/BurntSushi/toml v1.5.0 的许可文本见 TOML.txt。
+golang.org/x/sys v0.33.0 的许可文本见 x-sys.txt。
+
+FFmpeg 和 FFprobe 由用户自行提供，作为独立进程调用。
+本项目的 GitHub Actions 构建产物不含这两个程序。
+FFmpeg 项目与下载指引见 https://ffmpeg.org/download.html 。

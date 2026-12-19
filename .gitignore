@@ -1,0 +1,19 @@
+# Runtime data and machine-specific settings
+/config.toml
+/cache/
+/media/
+/*.exe
+/*.zip
+/dist/
+/portable/
+
+# Private local experiments
+/.work/
+/切换到新版.cmd
+/样片直链.txt
+/管理页预览*.png
+/*实测*.md
+/*测试明细.csv
+/*体积明细.csv
+/*评估.md
+/*预研究.md

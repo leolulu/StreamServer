@@ -1,0 +1,26 @@
+# Windows 路径建议使用单引号。相对路径从配置文件所在目录算起。
+# 无登录验证，访问者可以浏览共享目录。默认仅本机访问，跨设备时可改为可信网卡的 IP。
+listen = "127.0.0.1:8078"
+encoder = "auto"   # auto, amf, nvenc, qsv, software
+cache_mib = 1024   # 已转码片段的磁盘缓存上限，另有短时工作文件
+workers = 3        # 同时运行的转码进程数，额外请求排队
+
+[defaults]
+bitrate = "3M"
+resolution = "720p"
+fps = "source"
+audio = "default"
+audio_bitrate = "128k"
+
+[shares]
+# 自定义名称。相对路径从 config.toml 所在目录算起。
+'视频' = 'media'
+# '电影' = 'D:\Movies'
+
+# 无需命名的目录。在下面加绝对路径，每行用单引号包裹并以逗号结尾。
+# 网页会显示完整路径，可与上面的命名目录混用。
+paths = [
+    # 'D:\电影',
+    # 'E:\动画',
+    # '\\NAS\Media\电视剧',
+]

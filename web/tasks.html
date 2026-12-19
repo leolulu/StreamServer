@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fa">
+  <title>转码任务 · StreamServer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./_ui/style.css">
+  <link rel="stylesheet" href="./_ui/tasks.css">
+  <script src="./_ui/tasks.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-row">
+  <div class="wordmark"><svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#3859ee"/><path d="M9 10h12M7 16h8M9 30h12M7 24h8" stroke="#becbff" stroke-width="2.5" stroke-linecap="round"/><path d="M18 10.5a1.6 1.6 0 0 1 2.5-1.3l13 9.5a1.6 1.6 0 0 1 0 2.6l-13 9.5a1.6 1.6 0 0 1-2.5-1.3Z" fill="#fff"/></svg>StreamServer</div>
+  <div class="top-actions">
+    <div class="online" role="status"><span id="dot"></span><span id="state">正在连接</span><span id="encoder"></span></div>
+    <a class="page-link" href="./"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M9 15l6-6m-3-3 2-2a4.3 4.3 0 0 1 6 6l-3 3m-5 5-2 2a4.3 4.3 0 0 1-6-6l3-3"/></svg>视频直链</a>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <h1>转码任务</h1>
+    <div class="sync"><span id="updated">正在获取状态</span>
+      <button id="refresh" class="icon" aria-label="立即刷新" title="立即刷新"><svg viewBox="0 0 24 24"><path d="M20 6v5h-5M4 18v-5h5M5 8a8 8 0 0 1 15 3M4 13a8 8 0 0 0 15 3"/></svg></button>
+    </div>
+  </div>
+  <div id="disconnected" role="alert" hidden>暂时无法连接，已暂停显示旧数据，正在重试。</div>
+  <div id="report" hidden>
+    <p id="configIssue" class="notice" role="alert" hidden>本地配置更新失败，仍在使用上次有效配置。请检查服务端日志。</p>
+    <div class="panel summary">
+      <div class="metric">
+        <span>转码占用</span>
+        <div><b id="active"></b><small id="capacity"></small></div>
+        <span id="waiting"></span>
+      </div>
+      <div class="metric">
+        <span>已生成分段</span>
+        <div><b id="created"></b><small>段</small></div>
+        <span id="failures"></span>
+      </div>
+      <div class="metric">
+        <span>缓存命中</span>
+        <div><b id="hits"></b><small>次</small></div>
+        <span id="joined"></span>
+      </div>
+      <div class="metric">
+        <span>磁盘缓存</span>
+        <div><b id="used"></b><small id="unit"></small></div>
+        <span id="cache"></span>
+      </div>
+      <div class="runtime">
+        <div><span>累计发送</span><strong id="sent"></strong></div>
+        <div><span>近 5 秒发送速率</span><strong id="outgoing"></strong></div>
+        <div><span>转码进程 CPU</span><strong id="cpu"></strong></div>
+        <div><span>转码进程内存</span><strong id="memory"></strong></div>
+      </div>
+    </div>
+    <p id="issue" class="notice" hidden></p>
+    <section class="panel">
+      <div class="panel-title">
+        <h2><svg viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>当前任务</h2>
+        <span id="liveCount"></span>
+      </div>
+      <div id="live"></div>
+      <div id="idle" class="empty">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>
+        <strong>当前没有转码任务</strong>
+        <span>播放器读到缓存分段时，无需启动转码。</span>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-title">
+        <h2><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.4 7M3 5v6h6m3-4v5l3 2"/></svg>近期分段</h2>
+        <span>最近 15 秒</span>
+      </div>
+      <div class="history columns" id="columns"><span>文件与起点</span><span>结果</span><span>分段体积</span><span>TS 码率</span><span>转码速度</span><span>时间</span></div>
+      <div id="recent"></div>
+      <p id="quiet" class="empty">最近没有生成或读取分段</p>
+    </section>
+    <p class="note">累计发送从服务启动时统计，包含缓存及重复读取的分段响应正文，不含协议开销。TS 码率包含音频和封装。首段耗时从请求排队到首个分段生成，包含重试。CPU 为运行中的 FFmpeg 进程各自平均占整机的比例之和，内存为当前工作集之和。</p>
+  </div>
+</main>
+</body>
+</html>
