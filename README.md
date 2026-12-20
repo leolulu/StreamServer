@@ -130,17 +130,33 @@ FFprobe 在主视频轨上检测到 PQ（`smpte2084`）或 HLG（`arib-std-b67`�
 - 硬解失败会从首个未交付的分段改用软件解码，仍使用原编码器。同一源文件在接下来 5 分钟内暂缓重试硬解，其他文件不受影响。无须改配置、播放链接或缓存。
 - 支持常见本地视频扩展名，包括 MKV、MP4、MOV、WebM、AVI、TS 等。需要可探测的时长和可定位的源文件。
 
+## 源码结构
+
+仓库只有一个 Go 模块，命令入口在 `cmd/streamserver`。服务实现按职责放在 `internal` 内，测试文件和对应实现放在同一个包中。
+
+| 目录 | 内容 |
+| --- | --- |
+| `cmd/streamserver/` | 解析命令行参数，处理退出信号并启动服务 |
+| `internal/config/` | TOML 配置、共享目录名称、播放参数与校验 |
+| `internal/share/` | 限定共享目录范围，解析视频和同目录外挂字幕路径 |
+| `internal/server/` | HTTP 路由、目录浏览、共享目录访问超时、媒体探测缓存和配置热重载 |
+| `internal/server/web/` | 直链管理页和任务页的 HTML、CSS、JavaScript，编译时嵌入主程序 |
+| `internal/transcode/` | FFprobe 元数据、HLS 时间轴、FFmpeg 转码、字幕、HDR、任务调度和分段缓存 |
+| `internal/process/` | 系统相关的子进程管理、资源采样和文件锁 |
+| `distribution/` | 配置模板、媒体目录说明和打包脚本 |
+| `vendor/`、`notices/` | 随源码提供的 Go 依赖及组件许可说明 |
+
 ## 从源码构建
 
 仓库根目录包含 `go.mod` 和 `.github/workflows/windows.yml`。Windows x64 使用 Go 1.25，CI 固定为 1.25.7。Go 依赖随源码放在 `vendor/`，管理页由 Go 嵌入 EXE，无需安装前端工具或 FFmpeg 即可编译和运行普通测试。
 
-在仓库根目录打开 PowerShell 7，执行以下命令。
+在仓库根目录打开 PowerShell 7，执行以下命令。构建时指定 `./cmd/streamserver` 为入口，输出的 EXE 仍位于仓库根目录。
 
 ```powershell
 $env:CGO_ENABLED = '0'
 go vet -mod=vendor -tags integration ./...
 go test -mod=vendor -count=1 ./...
-go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-Web.exe .
+go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-Web.exe ./cmd/streamserver
 ./distribution/package.ps1
 ```
 

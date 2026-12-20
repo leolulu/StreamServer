@@ -34,7 +34,7 @@ jobs:
         run: go test -mod=vendor -count=1 ./...
 
       - name: Build Windows executable
-        run: go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-Web.exe .
+        run: go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-Web.exe ./cmd/streamserver
 
       - name: Prepare application files
         run: ./distribution/package.ps1
