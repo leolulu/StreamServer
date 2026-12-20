@@ -46,3 +46,38 @@ jobs:
           name: StreamServer-Web-Windows-x64
           path: dist/
           if-no-files-found: error
+
+  release:
+    needs: windows
+    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-2025
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Publish verified Windows ZIP to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+              Write-Host 'Skipping non-release tag.'
+              exit 0
+          }
+
+          $repo = $env:GITHUB_REPOSITORY
+          $name = 'StreamServer-Web-Windows-x64'
+          $run = gh api "repos/$repo/actions/runs/$env:GITHUB_RUN_ID/artifacts" | ConvertFrom-Json
+          $artifacts = @($run.artifacts | Where-Object { $_.name -ceq $name -and -not $_.expired })
+          if ($artifacts.Count -ne 1) { throw "Expected one $name artifact from this run." }
+          $artifact = $artifacts[0]
+          gh api "repos/$repo/actions/artifacts/$($artifact.id)/zip" > "$name.zip"
+          $hash = (Get-FileHash -LiteralPath "$name.zip" -Algorithm SHA256).Hash
+          if ("sha256:$hash" -ne $artifact.digest) { throw 'Artifact SHA-256 mismatch.' }
+
+          $commit = gh api "repos/$repo/commits/tags/$tag" --jq .sha
+          if ($commit -ne $env:GITHUB_SHA) { throw 'Tag no longer points to the tested commit.' }
+          $notes = '下载并解压 `StreamServer-Web-Windows-x64.zip`，将 `ffmpeg.exe` 和 `ffprobe.exe` 放到主程序旁。首次配置和升级说明见包内 `README.md`。'
+          gh release create $tag "$name.zip" --repo $repo --verify-tag --title "StreamServer $tag" --notes $notes --generate-notes

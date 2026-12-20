@@ -4,7 +4,7 @@ Windows 便携式按需转码服务。把 HLS 地址粘贴到支持原生 HLS �
 
 ## 先试一次
 
-1. 解压 GitHub Actions 的 `StreamServer-Web-Windows-x64` 构建产物。另行准备 Windows x64 版 `ffmpeg.exe`、`ffprobe.exe`，将它们与 `StreamServer-Web.exe`、`config.toml` 放在同一目录。可从 [FFmpeg 下载页](https://ffmpeg.org/download.html) 查找 Windows 构建。建议选择支持 `libx264`、AAC、`ass`、`zscale` 和 `tonemap` 的完整静态版，分别用于软件编码、音频、字幕和 HDR 转换。
+1. [下载最新版 Windows x64 发布包](https://github.com/leolulu/StreamServer/releases/latest/download/StreamServer-Web-Windows-x64.zip)并解压。另行准备 Windows x64 版 `ffmpeg.exe`、`ffprobe.exe`，将它们与 `StreamServer-Web.exe`、`config.toml` 放在同一目录。可从 [FFmpeg 下载页](https://ffmpeg.org/download.html) 查找 Windows 构建。建议选择支持 `libx264`、AAC、`ass`、`zscale` 和 `tonemap` 的完整静态版，分别用于软件编码、音频、字幕和 HDR 转换。
 2. 把测试文件放到 `media`，或者在 `config.toml` 的 `[shares]` 下添加现有目录。可以自定义名称，也可以只填绝对路径。
 3. 双击 `StreamServer-Web.exe`。在浏览器打开[视频直链管理页](http://127.0.0.1:8078/)。若旧版正在占用同一个端口，请先停止旧版。
 4. 在共享目录里逐层选择视频。选好分辨率、视频码率、帧率、音频码率、音轨和字幕轨后，点击「复制直链」。部分浏览器限制 HTTP 页访问剪贴板，复制受限时可选中地址框手动复制。
@@ -162,9 +162,18 @@ go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-
 
 构建目录为 `dist/`。发布包包含主程序、配置模板、`media/放视频到这里.txt` 和 `README.md`。打包时会将第三方许可原文附在发布包的 `README.md` 末尾。为保护已有配置和媒体，若 `dist/` 已存在，脚本会停止。请先将旧目录移至其他位置。首次使用时，按文首说明补齐 FFmpeg 和 FFprobe。更新已有安装时，停止服务后只替换 `StreamServer-Web.exe` 即可保留个人配置。
 
-## GitHub Actions
+## GitHub Actions 与版本发布
 
-推送代码、提交拉取请求或手动运行 Windows x64 工作流，都会执行静态检查、普通测试、编译和打包。推送或手动运行成功后，打开该次运行的 Artifacts，下载 `StreamServer-Web-Windows-x64`。工作流只上传 `dist/`，不会自动创建 Release。构建产物不含 FFmpeg、FFprobe、个人配置和视频。
+推送代码、提交拉取请求或手动运行 Windows x64 工作流，都会执行静态检查、普通测试、编译和打包。推送或手动运行成功后，可在该次运行的 Artifacts 中下载 `StreamServer-Web-Windows-x64`。构建产物只包含 `dist/` 的内容，不含 FFmpeg、FFprobe、个人配置和视频。
+
+正式版本可在 [Releases](https://github.com/leolulu/StreamServer/releases) 下载。只有推送新的 `v主版本.次版本.修订号` 标签时，工作流才会在构建成功后核对 ZIP 的 SHA-256 和标签指向，再将同一份 ZIP 附到对应的 Release。普通分支推送和手动构建不会发布版本。
+
+维护者在准备发布的提交上创建并推送标签。例如，发布 `v1.0.1` 时执行以下命令。
+
+```powershell
+git tag v1.0.1
+git push origin refs/tags/v1.0.1
+```
 
 ## 真实转码集成测试
 
