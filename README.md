@@ -160,7 +160,7 @@ go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-
 ./distribution/package.ps1
 ```
 
-构建目录为 `dist/`。打包脚本只复制主程序、配置模板、空媒体目录的说明、README 和组件说明。为保护已有配置和媒体，若 `dist/` 已存在，脚本会停止。请先将旧目录移至其他位置。首次使用时，按文首说明补齐 FFmpeg 和 FFprobe。更新已有安装时，停止服务后只替换 `StreamServer-Web.exe` 即可保留个人配置。
+构建目录为 `dist/`。发布包包含主程序、配置模板、`media/放视频到这里.txt` 和 `README.md`。打包时会将第三方许可原文附在发布包的 `README.md` 末尾。为保护已有配置和媒体，若 `dist/` 已存在，脚本会停止。请先将旧目录移至其他位置。首次使用时，按文首说明补齐 FFmpeg 和 FFprobe。更新已有安装时，停止服务后只替换 `StreamServer-Web.exe` 即可保留个人配置。
 
 ## GitHub Actions
 
@@ -174,4 +174,4 @@ go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-
 go test -mod=vendor -tags integration -count=1 ./...
 ```
 
-集成测试使用临时目录生成短片、音轨和字幕等测试素材，默认使用软件编码。可用环境变量 `STREAMSERVER_TEST_ENCODER` 指定硬件编码器。组件信息和许可文本见 `notices/`。
+集成测试使用临时目录生成短片、音轨和字幕等测试素材，默认使用软件编码。可用环境变量 `STREAMSERVER_TEST_ENCODER` 指定硬件编码器。
