@@ -79,5 +79,5 @@ jobs:
 
           $commit = gh api "repos/$repo/commits/tags/$tag" --jq .sha
           if ($commit -ne $env:GITHUB_SHA) { throw 'Tag no longer points to the tested commit.' }
-          $notes = '下载并解压 `StreamServer-Web-Windows-x64.zip`，将 `ffmpeg.exe` 和 `ffprobe.exe` 放到主程序旁。首次配置和升级说明见包内 `README.md`。'
+          $notes = '下载并解压 `StreamServer-Web-Windows-x64.zip`。如果 `PATH` 中已有 `ffmpeg.exe` 和 `ffprobe.exe`，无需复制。也可以将它们放在主程序旁，同目录版本优先。首次配置和升级说明见包内 `README.md`。'
           gh release create $tag "$name.zip" --repo $repo --verify-tag --title "StreamServer $tag" --notes $notes --generate-notes

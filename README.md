@@ -4,11 +4,13 @@ Windows 便携式按需转码服务。把 HLS 地址粘贴到支持原生 HLS �
 
 ## 先试一次
 
-1. [下载最新版 Windows x64 发布包](https://github.com/leolulu/StreamServer/releases/latest/download/StreamServer-Web-Windows-x64.zip)并解压。另行准备 Windows x64 版 `ffmpeg.exe`、`ffprobe.exe`，将它们与 `StreamServer-Web.exe`、`config.toml` 放在同一目录。可从 [FFmpeg 下载页](https://ffmpeg.org/download.html) 查找 Windows 构建。建议选择支持 `libx264`、AAC、`ass`、`zscale` 和 `tonemap` 的完整静态版，分别用于软件编码、音频、字幕和 HDR 转换。
+1. [下载最新版 Windows x64 发布包](https://github.com/leolulu/StreamServer/releases/latest/download/StreamServer-Web-Windows-x64.zip)并解压。如果 `PATH` 中已有 `ffmpeg.exe` 和 `ffprobe.exe`，可以直接使用，无需复制。程序启动时会分别查找这两个工具，优先使用 `StreamServer-Web.exe` 同目录下的版本，缺少的工具从 `PATH` 查找。
 2. 把测试文件放到 `media`，或者在 `config.toml` 的 `[shares]` 下添加现有目录。可以自定义名称，也可以只填绝对路径。
 3. 双击 `StreamServer-Web.exe`。在浏览器打开[视频直链管理页](http://127.0.0.1:8078/)。若旧版正在占用同一个端口，请先停止旧版。
 4. 在共享目录里逐层选择视频。选好分辨率、视频码率、帧率、音频码率、音轨和字幕轨后，点击「复制直链」。部分浏览器限制 HTTP 页访问剪贴板，复制受限时可选中地址框手动复制。
 5. 将链接粘贴到支持 HLS 的播放器或网页视频组件中。管理页可以关闭，服务端需保持运行。直接在浏览器地址栏打开播放链接可能触发下载。
+
+如果还没有这两个工具，可从 [FFmpeg 下载页](https://ffmpeg.org/download.html) 查找 Windows x64 构建，解压后将两个 EXE 放在主程序旁或将其所在目录加入 `PATH`。建议选择支持 `libx264`、AAC、`ass`、`zscale` 和 `tonemap` 的完整静态版，分别用于软件编码、音频、字幕和 HDR 转换。
 
 管理页嵌入 EXE，无需外置网页文件。目录搜索只查当前层。文件行末的链接按钮能快速复制，换片时保留清晰度和码率等设置，按新文件重新选择默认音轨，字幕回到关闭状态。码率、尺寸与帧率都能在下拉列表中选「自定义」。浏览目录、探测轨道和生成链接不会启动视频转码。地址参数随链接保存，外部播放器无需网页会话或 Cookie。
 
@@ -97,7 +99,7 @@ ASS 和 SSA 使用 [FFmpeg 的 ass 滤镜](https://ffmpeg.org/ffmpeg-filters.htm
 
 FFprobe 在主视频轨上检测到 PQ（`smpte2084`）或 HLG（`arib-std-b67`）时，管理页会显示「HDR (PQ) → SDR」或「HDR (HLG) → SDR」。即使直接手写地址也会自动转换，无需添加参数。转换在请求分段时进行，输出为 8-bit BT.709 H.264。普通 SDR 和仅标注 10-bit 的片源沿用原转码流程。
 
-转换使用随包 FFmpeg 的 `zscale` 和 `tonemap`，由 CPU 处理，H.264 编码仍按原设置自动选择。文字字幕在缩小和色调映射之后烧入。图像字幕需要原始画布，会先在原尺寸转换并合成再缩小，处理大分辨率素材时开销更高。重新下载 FFmpeg 时请保留这些滤镜。缺失传递特性标记的 HDR 素材无法自动识别，未专门处理 Dolby Vision 或 HDR10+ 的动态元数据。
+转换使用 FFmpeg 的 `zscale` 和 `tonemap`，由 CPU 处理，H.264 编码仍按原设置自动选择。文字字幕在缩小和色调映射之后烧入。图像字幕需要原始画布，会先在原尺寸转换并合成再缩小，处理大分辨率素材时开销更高。重新下载 FFmpeg 时请保留这些滤镜。缺失传递特性标记的 HDR 素材无法自动识别，未专门处理 Dolby Vision 或 HDR10+ 的动态元数据。
 
 ### 只读转码任务页
 
@@ -160,7 +162,7 @@ go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-
 ./distribution/package.ps1
 ```
 
-构建目录为 `dist/`。发布包包含主程序、配置模板、`media/放视频到这里.txt` 和 `README.md`。打包时会将第三方许可原文附在发布包的 `README.md` 末尾。为保护已有配置和媒体，若 `dist/` 已存在，脚本会停止。请先将旧目录移至其他位置。首次使用时，按文首说明补齐 FFmpeg 和 FFprobe。更新已有安装时，停止服务后只替换 `StreamServer-Web.exe` 即可保留个人配置。
+构建目录为 `dist/`。发布包包含主程序、配置模板、`media/放视频到这里.txt` 和 `README.md`。打包时会将第三方许可原文附在发布包的 `README.md` 末尾。为保护已有配置和媒体，若 `dist/` 已存在，脚本会停止。请先将旧目录移至其他位置。更新已有安装时，停止服务后只替换 `StreamServer-Web.exe` 即可保留个人配置。
 
 ## GitHub Actions 与版本发布
 
@@ -177,7 +179,7 @@ git push origin refs/tags/v1.0.1
 
 ## 真实转码集成测试
 
-常规 CI 会用 `go vet` 检查集成测试代码。需要验证实际转码时，将 `ffmpeg.exe`、`ffprobe.exe` 放到仓库根目录，执行以下命令。
+常规 CI 会用 `go vet` 检查集成测试代码。需要验证实际转码时，在仓库根目录执行以下命令。测试优先使用仓库根目录的 `ffmpeg.exe` 和 `ffprobe.exe`，缺少的工具从 `PATH` 查找。
 
 ```powershell
 go test -mod=vendor -tags integration -count=1 ./...

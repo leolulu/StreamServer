@@ -25,19 +25,16 @@ import (
 	"streamserver/internal/transcode"
 )
 
-// go test runs in internal/server. Use the same tool names as the executable
-// and only run the binaries supplied in the module root.
+// Treat the module root as the executable directory, with the same PATH fallback.
 func testTools(t *testing.T) (ffmpeg, ffprobe string) {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
-	ffmpeg, ffprobe = toolPath(root, "ffmpeg"), toolPath(root, "ffprobe")
-	for _, binary := range []string{ffmpeg, ffprobe} {
-		if _, err := os.Stat(binary); err != nil {
-			t.Fatal(err)
-		}
+	ffmpeg, ffprobe, err = mediaTools(root)
+	if err != nil {
+		t.Fatal(err)
 	}
 	return ffmpeg, ffprobe
 }

@@ -7,6 +7,7 @@ import (
 	"log"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 
@@ -20,11 +21,28 @@ type Options struct {
 	Listen, Encoder              string
 }
 
-func toolPath(dir, name string) string {
+// Prefer a portable copy of each tool, then search PATH independently.
+func toolPath(dir, name string) (string, error) {
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
-	return filepath.Join(dir, name)
+	if local, err := exec.LookPath(filepath.Join(dir, name)); err == nil {
+		return local, nil
+	}
+	path, err := exec.LookPath(name)
+	if err != nil {
+		return "", fmt.Errorf("找不到可用的 %s，请将其所在目录加入 PATH 或将它放在主程序旁（%w）", name, err)
+	}
+	return path, nil
+}
+
+func mediaTools(dir string) (string, string, error) {
+	ffmpeg, err := toolPath(dir, "ffmpeg")
+	if err != nil {
+		return "", "", err
+	}
+	ffprobe, err := toolPath(dir, "ffprobe")
+	return ffmpeg, ffprobe, err
 }
 
 // Run starts the read-only HTTP service and watches its local configuration.
@@ -42,12 +60,9 @@ func Run(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	ffmpeg := toolPath(opts.BinDir, "ffmpeg")
-	ffprobe := toolPath(opts.BinDir, "ffprobe")
-	for _, tool := range []string{ffmpeg, ffprobe} {
-		if _, err := os.Stat(tool); err != nil {
-			return err
-		}
+	ffmpeg, ffprobe, err := mediaTools(opts.BinDir)
+	if err != nil {
+		return err
 	}
 	if err := process.OwnChildren(); err != nil {
 		log.Printf("Windows 子进程保护不可用，请用 Ctrl+C 停止服务：%v", err)
