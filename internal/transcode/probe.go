@@ -123,7 +123,8 @@ func ParseProbe(data []byte) (Info, error) {
 				}
 			}
 		case "audio":
-			if m.preferred == -1 || s.Disposition.Default == 1 {
+			// Match the web panel when several audio tracks are marked default.
+			if m.preferred == -1 && tr.Default {
 				m.preferred = s.Index
 			}
 			m.audio = append(m.audio, s.Index)
@@ -141,6 +142,9 @@ func ParseProbe(data []byte) (Info, error) {
 	}
 	if m.video < 0 || !(m.Duration > 0 && m.Duration <= 7*86400) {
 		return m, errors.New("缺少可播放视频或有效时长")
+	}
+	if m.preferred == -1 && len(m.audio) > 0 {
+		m.preferred = m.audio[0]
 	}
 	if m.FPS.Num == 0 {
 		m.FPS = config.Rate{Num: 30, Den: 1}

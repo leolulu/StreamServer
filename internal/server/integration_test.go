@@ -137,6 +137,8 @@ func TestTranscode(t *testing.T) {
 	first := get(list("两轨.mkv.m3u8?audio=1&audio_bitrate=96k")[1])
 	checkMuxedSegment(t, fp, first, 2)
 	checkTone(first, 440)
+	run(nil, "-i", mkv, "-map", "0", "-c", "copy", "-disposition:a:0", "default", "-disposition:a:1", "default", filepath.Join(dir, "双默认.mkv"))
+	checkTone(get(list("双默认.mkv.m3u8?audio=default")[1]), 440)
 	for _, name := range []string{"两轨.mkv.m3u8?audio=none", "silent.mp4.m3u8"} {
 		u, err := url.Parse(name)
 		if err != nil {

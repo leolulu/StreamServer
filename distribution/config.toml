@@ -9,7 +9,6 @@ workers = 3        # 同时运行的转码进程数，额外请求排队
 bitrate = "3M"
 resolution = "720p"
 fps = "source"
-audio = "default"
 audio_bitrate = "128k"
 
 [shares]

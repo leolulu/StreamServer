@@ -66,8 +66,9 @@ func bits(s string, min, max int) (int, error) {
 // Params applies query overrides to a copy of the configured defaults.
 func (c Config) Params(q url.Values) (p Params, err error) {
 	d := c.Defaults
+	p.Audio = "default"
 	subtitle := "none"
-	values := map[string]*string{"bitrate": &d.Bitrate, "resolution": &d.Resolution, "fps": &d.FPS, "audio": &d.Audio, "audio_bitrate": &d.AudioBitrate, "subtitle": &subtitle}
+	values := map[string]*string{"bitrate": &d.Bitrate, "resolution": &d.Resolution, "fps": &d.FPS, "audio": &p.Audio, "audio_bitrate": &d.AudioBitrate, "subtitle": &subtitle}
 	for k, v := range q {
 		dst, ok := values[k]
 		if !ok || len(v) != 1 || v[0] == "" {
@@ -98,7 +99,6 @@ func (c Config) Params(q url.Values) (p Params, err error) {
 	if p.FPS, err = ParseRate(d.FPS); err != nil {
 		return p, err
 	}
-	p.Audio = d.Audio
 	if p.Audio != "none" && p.Audio != "default" {
 		n, e := strconv.Atoi(p.Audio)
 		if e != nil || n < 1 {

@@ -11,6 +11,13 @@ func TestParameters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for query, want := range map[string]string{"": "default", "audio=default": "default", "audio=none": "none", "audio=2": "2"} {
+		q, _ := url.ParseQuery(query)
+		p, _, err := c.ParseLink(q)
+		if err != nil || p.Audio != want || p.AudioBitrate != 128000 {
+			t.Errorf("query %q: %+v, %v", query, p, err)
+		}
+	}
 	q, _ := url.ParseQuery("bitrate=1.25M&resolution=396p&fps=24000/1001&audio=3&audio_bitrate=96k")
 	p, err := c.Params(q)
 	if err != nil || p.Bitrate != 1250000 || p.Height != 396 || p.FPS != (Rate{24000, 1001}) || p.Audio != "3" || p.AudioBitrate != 96000 {

@@ -22,7 +22,6 @@ type Config struct {
 		Bitrate      string
 		Resolution   string
 		FPS          string
-		Audio        string
 		AudioBitrate string `toml:"audio_bitrate"`
 	}
 	ShareEntries map[string]any    `toml:"shares"`

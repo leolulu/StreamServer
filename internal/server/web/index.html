@@ -50,9 +50,18 @@
         </div>
       </div>
       <div class="path"><button class="icon" id="back" aria-label="上一级" title="上一级"><svg><use href="#up"/></svg></button><nav id="crumbs" aria-label="目录路径"></nav></div>
-      <div class="column-head"><span>名称</span><span>大小</span><span>直链</span></div>
+      <div class="column-head">
+        <label class="check" title="全选当前列表"><input id="checkAll" type="checkbox" aria-label="全选当前列表" disabled></label>
+        <span>名称</span><span>大小</span><span>直链</span>
+      </div>
       <div id="rows" aria-label="文件列表" aria-live="polite"></div>
-      <div id="count"></div>
+      <div class="batch-bar">
+        <div class="batch-info">
+          <div><span id="count" role="status"></span><button id="clearChecks" hidden>清空选择</button></div>
+          <label id="recursiveOption" hidden><input type="checkbox" id="recursive">递归包含子目录</label>
+        </div>
+        <button class="primary" id="copyBatch" disabled title="按文件默认音轨复制，不添加字幕"><svg><use href="#copy"/></svg>批量复制直链</button>
+      </div>
     </section>
     <section class="panel options" id="options">
       <div class="panel-title"><h2><svg><use href="#adjust"/></svg>转码设置</h2><button class="light" id="restore"><svg><use href="#reset"/></svg>重置</button></div>
@@ -77,6 +86,16 @@
     </section>
   </div>
 </main>
+<dialog id="batchDialog" aria-labelledby="batchTitle">
+  <h2 id="batchTitle">批量复制直链</h2>
+  <p id="batchStatus" role="status"></p>
+  <ul id="failedFolders" hidden></ul>
+  <textarea id="batchText" readonly hidden aria-label="批量播放直链" spellcheck="false"></textarea>
+  <div class="actions">
+    <button class="light" id="cancelBatch">取消</button>
+    <button class="primary" id="copyPartial" hidden>复制其余直链</button>
+  </div>
+</dialog>
 <dialog id="subtitleDialog" aria-labelledby="subtitleTitle">
   <div class="dialog-title"><h2 id="subtitleTitle">同目录的其他字幕</h2><button class="icon" id="closeSubtitles" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
   <label class="search"><svg><use href="#search"/></svg><input id="subtitleQuery" type="search" placeholder="搜索字幕文件名" aria-label="搜索字幕文件名" autocomplete="off"></label>

@@ -62,6 +62,36 @@ func TestTimelineAndAudio(t *testing.T) {
 	}
 }
 
+func TestDefaultAudioSelection(t *testing.T) {
+	const first = `{"index":1,"codec_type":"audio"}`
+	const second = `{"index":2,"codec_type":"audio","disposition":{"default":1}}`
+	const third = `{"index":3,"codec_type":"audio","disposition":{"default":1}}`
+	for _, tc := range []struct {
+		name   string
+		tracks []string
+		want   int
+	}{
+		{"no audio", nil, -1},
+		{"no default", []string{first, `{"index":2,"codec_type":"audio"}`}, 1},
+		{"multiple defaults", []string{first, second, third}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			streams := append([]string{`{"index":0,"codec_type":"video"}`}, tc.tracks...)
+			info, err := ParseProbe([]byte(`{"format":{"duration":"10"},"streams":[` + strings.Join(streams, ",") + `]}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, err := NewMovie(share.File{}, info, testParams(), "software")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if m.audio != tc.want {
+				t.Errorf("selected audio stream %d, want %d", m.audio, tc.want)
+			}
+		})
+	}
+}
+
 func TestSidecarFormat(t *testing.T) {
 	var m Movie
 	m.UseSidecar(share.File{Path: "另一版 + #1 & 20%.VTT"}, Info{})

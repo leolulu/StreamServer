@@ -4,6 +4,8 @@ const here = new URL('./', location.href)
 let base = here.href
 let cwd = '', entries = [], selected = '', info, defaults, pending, nav
 let sidecars = [], otherSubtitles = [], subtitleValue = 'none'
+const checked = new Set()
+let visible = [], checkAnchor, batch
 const shareLabels = new Map()
 let toastTimeout
 const choices = {
@@ -112,31 +114,33 @@ function validateRate(value,min,max,what){
   const rate=match&&Number(match[1])*({'':1,k:1000,m:1000000}[match[2].toLowerCase()])
   if(!match||rate<min||rate>max)throw Error(what)
 }
-function parameters(){
+function parameters(useDefaultTracks=false){
   const p=Object.fromEntries(Object.keys(controls).map(k=>[k,controls[k].get()]))
+  const audio=useDefaultTracks?'default':$('audio').value
   validateRate(p.bitrate,32000,100000000,'视频码率需在 32k 到 100M 之间，例如 1.5M')
-  if($('audio').value!=='none')validateRate(p.audio_bitrate,32000,320000,'音频码率需在 32k 到 320k 之间，例如 96k')
+  if(audio!=='none')validateRate(p.audio_bitrate,32000,320000,'音频码率需在 32k 到 320k 之间，例如 96k')
   const f=p.fps.split('/').map(Number)
   if(p.fps!=='source'&&(!/^\d{1,9}(\/\d{1,7})?$/.test(p.fps)||!(f[0]/(f[1]??1)>=1&&f[0]/(f[1]??1)<=120)||f[1]>1000000))throw Error('帧率可填 1–120 的整数或 24000/1001 这样的分数')
   const d=p.resolution.match(/^(?:(\d{1,4})x)?(\d{1,4})(p?)$/)
   if(p.resolution!=='source'&&(!d||+d[2]<64||+d[2]>4320||+d[2]%2||d[1]&&(d[3]||+d[1]<64||+d[1]>7680||+d[1]%2)))throw Error('请填写偶数高度或宽高，例如 540p 或 960x540')
-  if($('audio').value==='none')delete p.audio_bitrate
-  p.audio=$('audio').value
-  if($('subtitle').value!=='none')p.subtitle=$('subtitle').value
+  if(audio==='none')delete p.audio_bitrate
+  p.audio=audio
+  if(!useDefaultTracks&&$('subtitle').value!=='none')p.subtitle=$('subtitle').value
   return p
 }
+function link(path,query,address){
+  const u=new URL(path.split('/').map(encodeURIComponent).join('/')+'.m3u8',address)
+  u.search=query
+  return u.href
+}
 function update(){
-  const muted=$('audio').value==='none'
-  controls.audio_bitrate.disable(muted)
+  updateAudioBitrate()
   $('subHint').textContent=$('subtitle').value!=='none'?'实时烧入画面':info&&$('subtitle').disabled?'没有可用字幕':''
   $('warning').hidden=true
   let result=''
   if(selected&&info){
     try{
-      const path=selected.split('/').map(encodeURIComponent).join('/')+'.m3u8'
-      const u=new URL(path,base)
-      u.search=new URLSearchParams(parameters()).toString()
-      result=u.href
+      result=link(selected,new URLSearchParams(parameters()).toString(),base)
     }catch(e){
       $('warning').textContent=e.message
       $('warning').hidden=false
@@ -163,9 +167,7 @@ function trackOptions(){
   aud.replaceChildren()
   a.forEach((t,i)=>aud.add(new Option(describe(t,i),String(i+1))))
   aud.add(new Option(a.length?'关闭声音':'无音轨','none'))
-  const pref=defaults.audio
-  if(!a.length||pref==='none')aud.value='none'
-  else aud.value=Number(pref)>0&&Number(pref)<=a.length?pref:String(Math.max(0,a.findIndex(t=>t.default))+1)
+  aud.value=a.length?String(Math.max(0,a.findIndex(t=>t.default))+1):'none'
   aud.disabled=!a.length
   sub.replaceChildren(new Option('不添加字幕','none'))
   subtitleValue='none'
@@ -258,7 +260,7 @@ function highlight(){
     if(!row.dataset.file)continue
     const active=selected===cwd+'/'+row.dataset.file
     row.classList.toggle('active',active)
-    row.firstElementChild.setAttribute('aria-pressed',String(active))
+    row.querySelector('.pick').setAttribute('aria-pressed',String(active))
   }
 }
 function message(msg){
@@ -267,24 +269,64 @@ function message(msg){
   $('rows').replaceChildren(m)
   return m
 }
+const itemPath=(path,item)=>[path,item.id||item.name].filter(Boolean).join('/')
+const checkedItems=()=>entries.filter(item=>checked.has(itemPath(cwd,item)))
+function updateAudioBitrate(){
+  // Batch links use the source's default audio even when the preview is muted.
+  controls.audio_bitrate.disable($('audio').value==='none'&&!checked.size)
+}
+function updateChecks(){
+  const all=$('checkAll'),shown=visible.filter(path=>checked.has(path)).length
+  all.disabled=!visible.length
+  all.checked=!!visible.length&&shown===visible.length
+  all.indeterminate=shown>0&&!all.checked
+  for(const field of $('rows').querySelectorAll('input[type=checkbox]'))field.checked=checked.has(field.value)
+  const items=checkedItems(),folders=items.filter(item=>item.directory).length,videos=items.length-folders
+  const kinds=(dirs,files)=>[dirs&&dirs+' 个文件夹',files&&files+' 个视频'].filter(Boolean).join(' · ')
+  $('count').textContent=items.length?'已选 '+kinds(folders,videos)+(items.length>shown?'（'+(items.length-shown)+' 项未显示）':''):
+    visible.length?kinds($('rows').querySelectorAll('.dir').length,$('rows').querySelectorAll('.row:not(.dir)').length):''
+  $('clearChecks').hidden=!items.length
+  $('recursiveOption').hidden=!folders
+  if(!folders)$('recursive').checked=false
+  $('copyBatch').disabled=!items.length||!!batch
+  updateAudioBitrate()
+}
+function setChecked(path,value){
+  if(value)checked.add(path)
+  else checked.delete(path)
+}
+function checkItem(path,value,shift){
+  const start=visible.indexOf(checkAnchor),end=visible.indexOf(path)
+  if(shift&&start>=0&&end>=0){
+    for(let i=Math.min(start,end);i<=Math.max(start,end);i++)setChecked(visible[i],value)
+  }else setChecked(path,value)
+  checkAnchor=path
+  updateChecks()
+}
 function render(){
   const term=$('query').value.trim().toLowerCase()
   const items=entries.filter(e=>e.name.toLowerCase().includes(term))
-  const count=items.filter(e=>e.directory).length
-  $('count').textContent=count+' 个文件夹　 · 　'+(items.length-count)+' 个视频'
+  visible=items.map(item=>itemPath(cwd,item))
   if(!items.length){
     message(term?'当前目录没有匹配项':'此目录下没有可用视频或子文件夹')
+    updateChecks()
     return
   }
   const frag=document.createDocumentFragment()
   for(const item of items){
     const folder=item.directory
-    const path=[cwd,item.id||item.name].filter(Boolean).join('/')
+    const path=itemPath(cwd,item)
     const row=el('div',folder?'row dir':'row')
     if(item.id)row.classList.add('absolute')
     const pick=button('pick',item.name,folder?'folder':'film',()=>folder?openFolder(path):choose(item))
     pick.append(el('span',null,item.name))
-    row.append(pick,el('span','size',folder?'':size(item.size)))
+    const label=el('label','check'),field=el('input')
+    field.type='checkbox'
+    field.value=path
+    field.setAttribute('aria-label','选择 '+item.name)
+    field.onclick=e=>checkItem(path,field.checked,e.shiftKey)
+    label.append(field)
+    row.append(label,pick,el('span','size',folder?'':size(item.size)))
     if(folder)row.append(icon('right'))
     else{
       row.dataset.file=item.name
@@ -298,6 +340,7 @@ function render(){
   }
   $('rows').replaceChildren(frag)
   highlight()
+  updateChecks()
 }
 function breadcrumbs(){
   $('back').disabled=!cwd
@@ -318,14 +361,25 @@ async function openFolder(path,initial=false){
   const token=new AbortController()
   nav=token
   clearChoice()
-  $('count').textContent=''
+  if(cwd!==path){
+    checked.clear()
+    $('recursive').checked=false
+  }
+  checkAnchor=undefined
   $('query').value=''
   $('query').disabled=true
   cwd=path
   entries=[]
+  visible=[]
   sidecars=[]
   breadcrumbs()
   message('正在加载目录…')
+  $('count').textContent=''
+  $('checkAll').disabled=true
+  $('checkAll').checked=$('checkAll').indeterminate=false
+  $('clearChecks').hidden=$('recursiveOption').hidden=true
+  $('copyBatch').disabled=true
+  updateAudioBitrate()
   try{
     const data=await api('list',path,token.signal)
     if(token.signal.aborted)return
@@ -344,6 +398,8 @@ async function openFolder(path,initial=false){
       }
     }
     entries=data.items
+    const paths=new Set(entries.map(item=>itemPath(cwd,item)))
+    for(const path of checked)if(!paths.has(path))checked.delete(path)
     sidecars=data.sidecars||[]
     $('query').disabled=false
     render()
@@ -386,6 +442,108 @@ async function copyURL(){
   }
   toast('播放直链已复制')
 }
+async function collectLinks(items,path,recursive,address,query,signal,onProgress){
+  const links=[],failed=[],seen=new Set()
+  const todo=items.map(item=>({path:itemPath(path,item),directory:item.directory})).reverse()
+  while(todo.length&&!signal.aborted){
+    const item=todo.pop()
+    if(seen.has(item.path))continue
+    seen.add(item.path)
+    if(!item.directory){
+      links.push(link(item.path,query,address))
+      continue
+    }
+    onProgress(links.length,item.path)
+    try{
+      const {items}=await api('list',item.path,signal)
+      for(let i=items.length-1;i>=0;i--){
+        const child=items[i]
+        if(recursive||!child.directory)todo.push({path:itemPath(item.path,child),directory:child.directory})
+      }
+    }catch(e){
+      if(!signal.aborted)failed.push({path:item.path,error:e.message})
+    }
+  }
+  return {links,failed}
+}
+function closeBatch(){
+  batch?.controller.abort()
+  batch=undefined
+  $('batchDialog').close()
+  updateChecks()
+  $('copyBatch').focus()
+}
+async function writeBatch(job){
+  $('copyPartial').hidden=true
+  $('cancelBatch').disabled=true
+  const text=job.links.join('\n')
+  try{
+    await navigator.clipboard.writeText(text)
+  }catch{
+    const field=$('batchText')
+    field.value=text
+    field.hidden=false
+    field.focus()
+    field.select()
+    try{
+      if(!document.execCommand('copy'))throw Error()
+    }catch{
+      $('batchStatus').textContent='浏览器未允许自动复制，已选中 '+job.links.length+' 条直链，请手动复制。'
+      $('cancelBatch').textContent='关闭'
+      $('cancelBatch').disabled=false
+      return
+    }
+  }
+  closeBatch()
+  toast('已复制 '+job.links.length+' 条播放直链')
+}
+async function copyBatch(){
+  const items=checkedItems()
+  if(batch||!items.length)return
+  const address=base,path=cwd,recursive=$('recursive').checked
+  const controller=new AbortController(),job={controller,links:[]}
+  batch=job
+  const status=$('batchStatus'),failedList=$('failedFolders'),field=$('batchText'),close=$('cancelBatch')
+  failedList.replaceChildren()
+  failedList.hidden=field.hidden=$('copyPartial').hidden=true
+  field.value=''
+  close.textContent='取消'
+  close.disabled=false
+  status.textContent='正在准备播放直链…'
+  $('batchDialog').showModal()
+  close.focus()
+  updateChecks()
+  try{
+    const query=new URLSearchParams(parameters(true)).toString()
+    const result=await collectLinks(items,path,recursive,address,query,controller.signal,(count,folder)=>{
+      status.textContent='正在读取 '+folder+'，已找到 '+count+' 个视频…'
+    })
+    if(controller.signal.aborted)return
+    const {links,failed}=result
+    job.links=links
+    if(failed.length){
+      status.textContent=links.length?'以下 '+failed.length+' 个目录读取失败。可以复制已找到的 '+links.length+' 条直链。':
+        '未找到可复制的视频。以下 '+failed.length+' 个目录读取失败。'
+      const list=document.createDocumentFragment()
+      for(const {path,error} of failed)list.append(el('li',null,path+'（'+error+'）'))
+      failedList.append(list)
+      failedList.hidden=false
+      $('copyPartial').hidden=!links.length
+      if(!links.length)close.textContent='关闭'
+      return
+    }
+    if(!links.length){
+      status.textContent='未找到可复制的视频。'+(!recursive&&items.some(item=>item.directory)?'如果视频位于更深层的目录，可以开启递归。':'')
+      close.textContent='关闭'
+      return
+    }
+    await writeBatch(job)
+  }catch(e){
+    if(controller.signal.aborted)return
+    status.textContent=e.message
+    close.textContent='关闭'
+  }
+}
 function showHost(){
   $('host').textContent=decodeURI(base.replace(/^https?:\/\//,'').replace(/\/$/,''))
   $('address').title='修改直链服务地址 · '+base
@@ -394,7 +552,20 @@ function showHost(){
 for(const [key,args] of Object.entries(choices))makeChoice(key,args)
 $('back').onclick=()=>openFolder(cwd.split('/').slice(0,-1).join('/'))
 $('reload').onclick=()=>openFolder(cwd)
-$('query').oninput=render
+$('query').oninput=()=>{checkAnchor=undefined;render()}
+$('checkAll').onchange=e=>{
+  for(const path of visible)setChecked(path,e.target.checked)
+  checkAnchor=undefined
+  updateChecks()
+}
+$('clearChecks').onclick=()=>{checked.clear();checkAnchor=undefined;updateChecks()}
+$('copyBatch').onclick=copyBatch
+$('cancelBatch').onclick=closeBatch
+$('copyPartial').onclick=()=>{if(batch)writeBatch(batch)}
+$('batchDialog').oncancel=e=>{
+  e.preventDefault()
+  if(!$('cancelBatch').disabled)closeBatch()
+}
 $('restore').onclick=reset
 $('copyUrl').onclick=copyURL
 $('audio').onchange=update

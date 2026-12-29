@@ -24,7 +24,6 @@ cache_mib = 8
 bitrate = '3M'
 resolution = '720p'
 fps = 'source'
-audio = 'default'
 audio_bitrate = '128k'
 [shares]
 '影片' = '.'

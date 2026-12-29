@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
-	"sort"
 	"strings"
 
 	"streamserver/internal/share"
@@ -33,7 +32,7 @@ func (s *server) browse(name string) (browseResult, error) {
 	d := s.cfg.Defaults
 	result := browseResult{
 		Items: []browseItem{}, Encoder: s.plan.Encoder,
-		Defaults: map[string]string{"bitrate": d.Bitrate, "resolution": d.Resolution, "fps": d.FPS, "audio": d.Audio, "audio_bitrate": d.AudioBitrate},
+		Defaults: map[string]string{"bitrate": d.Bitrate, "resolution": d.Resolution, "fps": d.FPS, "audio_bitrate": d.AudioBitrate},
 	}
 	if name == "" {
 		for alias := range s.cfg.Shares {
@@ -76,13 +75,7 @@ func (s *server) browse(name string) (browseResult, error) {
 			result.Items = append(result.Items, v)
 		}
 	}
-	sort.Slice(result.Items, func(i, j int) bool {
-		a, b := result.Items[i], result.Items[j]
-		if a.Directory != b.Directory {
-			return a.Directory
-		}
-		return strings.ToLower(a.Name) < strings.ToLower(b.Name)
-	})
+	sortBrowseItems(result.Items)
 	return result, nil
 }
 

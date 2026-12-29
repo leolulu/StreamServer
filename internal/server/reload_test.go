@@ -41,6 +41,7 @@ func TestReloadSnapshots(t *testing.T) {
 		}
 	}
 	apply([]byte("[invalid"), true)
+	apply(bytes.Replace(initial, []byte("[defaults]"), []byte("[defaults]\naudio = 'default'"), 1), true)
 	shareRequest(t, l.current.Load(), seg, 200)
 	occupied, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
