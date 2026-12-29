@@ -2,82 +2,56 @@ name: Windows x64
 
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# Keep every main push in the queue, including bursts of more than two pushes.
+concurrency:
+  group: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && 'windows-main-releases' || github.run_id }}
+  queue: max
+
 jobs:
-  windows:
-    runs-on: windows-2025
-    timeout-minutes: 15
-    env:
-      CGO_ENABLED: '0'
-      GOTOOLCHAIN: local
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+  development:
+    if: github.event_name != 'push' || (github.ref != 'refs/heads/main' && !github.event.deleted)
+    uses: ./.github/workflows/windows-build.yml
 
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version: '1.25.7'
-          cache: false
-
-      - name: Vet all packages including integration tests
-        run: go vet -mod=vendor -tags integration ./...
-
-      - name: Run unit tests
-        run: go test -mod=vendor -count=1 ./...
-
-      - name: Build Windows executable
-        run: go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-Web.exe ./cmd/streamserver
-
-      - name: Prepare application files
-        run: ./distribution/package.ps1
-
-      - name: Upload application without FFmpeg
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: StreamServer-Web-Windows-x64
-          path: dist/
-          if-no-files-found: error
-
-  release:
-    needs: windows
-    if: github.event_name == 'push' && github.event.created && startsWith(github.ref, 'refs/tags/v')
+  versions:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted
     runs-on: windows-2025
     timeout-minutes: 5
+    outputs:
+      builds: ${{ steps.plan.outputs.builds }}
+    steps:
+      - name: Check out main history and tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Assign a version to each new main commit
+        id: plan
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          $builds = @(./distribution/release-plan.ps1 -Before $env:BEFORE -Head $env:GITHUB_SHA)
+          if (!$builds.Count) { throw 'No main commits to build.' }
+          "builds=$(ConvertTo-Json -InputObject $builds -Compress)" >> $env:GITHUB_OUTPUT
+
+  publish:
+    needs: versions
     permissions:
       actions: read
       contents: write
-    steps:
-      - name: Publish verified Windows ZIP to GitHub Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $tag = $env:GITHUB_REF_NAME
-          if ($tag -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
-              Write-Host 'Skipping non-release tag.'
-              exit 0
-          }
-
-          $repo = $env:GITHUB_REPOSITORY
-          $name = 'StreamServer-Web-Windows-x64'
-          $run = gh api "repos/$repo/actions/runs/$env:GITHUB_RUN_ID/artifacts" | ConvertFrom-Json
-          $artifacts = @($run.artifacts | Where-Object { $_.name -ceq $name -and -not $_.expired })
-          if ($artifacts.Count -ne 1) { throw "Expected one $name artifact from this run." }
-          $artifact = $artifacts[0]
-          gh api "repos/$repo/actions/artifacts/$($artifact.id)/zip" > "$name.zip"
-          $hash = (Get-FileHash -LiteralPath "$name.zip" -Algorithm SHA256).Hash
-          if ("sha256:$hash" -ne $artifact.digest) { throw 'Artifact SHA-256 mismatch.' }
-
-          $commit = gh api "repos/$repo/commits/tags/$tag" --jq .sha
-          if ($commit -ne $env:GITHUB_SHA) { throw 'Tag no longer points to the tested commit.' }
-          $notes = '下载并解压 `StreamServer-Web-Windows-x64.zip`。如果 `PATH` 中已有 `ffmpeg.exe` 和 `ffprobe.exe`，无需复制。也可以将它们放在主程序旁，同目录版本优先。首次配置和升级说明见包内 `README.md`。'
-          gh release create $tag "$name.zip" --repo $repo --verify-tag --title "StreamServer $tag" --notes $notes --generate-notes
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.versions.outputs.builds) }}
+    uses: ./.github/workflows/windows-build.yml
+    with:
+      commit: ${{ matrix.commit }}
+      version: ${{ matrix.version }}

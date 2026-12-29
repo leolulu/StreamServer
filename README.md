@@ -22,6 +22,8 @@ Windows 便携式按需转码服务。把 HLS 地址粘贴到支持原生 HLS �
 
 构建产物里的 `config.toml` 取自 `distribution/config.toml`，默认只共享同级 `media`。从源码直接运行时，先复制这份模板到主程序旁边，按需新建 `media`。个人配置保存在仓库根目录的 `config.toml`，该文件已加入 `.gitignore`。
 
+**更新提示**　正式版每次启动后在后台向 GitHub 查询一次最新正式版。发现新版时，命令行会显示当前版本、新版本和发布页链接。请从发布页下载 `StreamServer-Web-Windows-x64.zip`，程序不会自动下载或安装。网络不可用或 5 秒内没有查到结果时，服务照常运行。想跳过检查，可用 `StreamServer-Web.exe -no-update-check` 启动。
+
 **从旧版升级时**，请删除 `config.toml` 的 `[defaults]` 中的 `audio` 行，保留 `audio_bitrate`。即使原值为 `"default"`，保留旧字段也会导致启动失败。播放链接仍支持 `audio` 参数。
 
 ## 共享目录
@@ -149,12 +151,12 @@ FFprobe 在主视频轨上检测到 PQ（`smpte2084`）或 HLG（`arib-std-b67`�
 | `internal/server/web/` | 直链管理页和任务页的 HTML、CSS、JavaScript，编译时嵌入主程序 |
 | `internal/transcode/` | FFprobe 元数据、HLS 时间轴、FFmpeg 转码、字幕、HDR、任务调度和分段缓存 |
 | `internal/process/` | 系统相关的子进程管理、资源采样和文件锁 |
-| `distribution/` | 配置模板、媒体目录说明和打包脚本 |
+| `distribution/` | 配置模板、媒体目录说明、打包和发布版本计算脚本 |
 | `vendor/`、`notices/` | 随源码提供的 Go 依赖及组件许可说明 |
 
 ## 从源码构建
 
-仓库根目录包含 `go.mod` 和 `.github/workflows/windows.yml`。Windows x64 使用 Go 1.25，CI 固定为 1.25.7。Go 依赖随源码放在 `vendor/`，管理页由 Go 嵌入 EXE，无需安装前端工具或 FFmpeg 即可编译和运行普通测试。
+仓库根目录包含 `go.mod` 和 `.github/workflows/`。Windows x64 使用 Go 1.25，CI 固定为 1.25.7。Go 依赖随源码放在 `vendor/`，管理页由 Go 嵌入 EXE，无需安装前端工具或 FFmpeg 即可编译和运行普通测试。
 
 在仓库根目录打开 PowerShell 7，执行以下命令。构建时指定 `./cmd/streamserver` 为入口，输出的 EXE 仍位于仓库根目录。
 
@@ -170,16 +172,13 @@ go build -mod=vendor -trimpath -buildvcs=false -ldflags '-s -w' -o StreamServer-
 
 ## GitHub Actions 与版本发布
 
-推送代码、提交拉取请求或手动运行 Windows x64 工作流，都会执行静态检查、普通测试、编译和打包。推送或手动运行成功后，可在该次运行的 Artifacts 中下载 `StreamServer-Web-Windows-x64`。构建产物只包含 `dist/` 的内容，不含 FFmpeg、FFprobe、个人配置和视频。
+**推送到 `main` 即自动发布**。从启用自动发布的提交开始，`main` 上的每个新提交对应一个版本，无需手动打标签。一次推送多个提交时，工作流沿主线逐个构建，合并提交算一个版本。其他分支、拉取请求和手动运行只构建 `dev` 版，和本地默认构建一样跳过更新检查。
 
-正式版本可在 [Releases](https://github.com/leolulu/StreamServer/releases) 下载。只有推送新的 `v主版本.次版本.修订号` 标签时，工作流才会在构建成功后核对 ZIP 的 SHA-256 和标签指向，再将同一份 ZIP 附到对应的 Release。普通分支推送和手动构建不会发布版本。
+版本号沿用此前的正式版本标签，每个提交的修订号加一，例如 `v1.0.1`、`v1.0.2`、`v1.0.3`。工作流先执行静态检查和测试，将版本号写入 EXE，再打包并核对 ZIP 的 SHA-256。校验通过后，自动为该提交创建同名标签并将原包发布到 [Releases](https://github.com/leolulu/StreamServer/releases)。
 
-维护者在准备发布的提交上创建并推送标签。例如，发布 `v1.0.1` 时执行以下命令。
+构建失败的提交保留编号，不发布。需要重试时，在 Actions 中重新运行原来的推送任务。重跑沿用原编号，跳过已发布的版本，补发旧版也不会将它标为最新版。
 
-```powershell
-git tag v1.0.1
-git push origin refs/tags/v1.0.1
-```
+推送或手动构建成功后，也可在该次运行的 Artifacts 中下载 `StreamServer-Web-Windows-x64`。同一次推送中较早提交的构建产物会附上版本号。构建产物只包含 `dist/` 的内容，不含 FFmpeg、FFprobe、个人配置和视频。
 
 ## 真实转码集成测试
 

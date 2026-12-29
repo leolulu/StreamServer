@@ -1,0 +1,115 @@
+name: Build Windows package
+
+on:
+  workflow_call:
+    inputs:
+      commit:
+        type: string
+        default: ''
+      version:
+        type: string
+        default: dev
+
+jobs:
+  windows:
+    permissions:
+      contents: read
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      digest: ${{ steps.upload.outputs.artifact-digest }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.25.7'
+          cache: false
+
+      - name: Vet all packages including integration tests
+        run: go vet -mod=vendor -tags integration ./...
+
+      - name: Run unit tests
+        run: go test -mod=vendor -count=1 ./...
+
+      - name: Build Windows executable
+        env:
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          $ldflags = '-s -w'
+          if ($env:VERSION -cne 'dev') {
+              if ($env:VERSION -cnotmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid version.' }
+              if ((git rev-parse HEAD) -cne $env:COMMIT) { throw 'Unexpected source commit.' }
+              $ldflags += " -X main.version=$env:VERSION"
+          }
+          go build -mod=vendor -trimpath -buildvcs=false -ldflags $ldflags -o StreamServer-Web.exe ./cmd/streamserver
+
+      - name: Prepare application files
+        run: ./distribution/package.ps1
+
+      - name: Upload application without FFmpeg
+        id: upload
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: StreamServer-Web-Windows-x64${{ inputs.commit && inputs.commit != github.sha && format('-{0}', inputs.version) || '' }}
+          overwrite: true
+          path: dist/
+          if-no-files-found: error
+
+  # Only the main push caller grants this job write access. Never run project code here.
+  release:
+    needs: windows
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && inputs.version != 'dev'
+    runs-on: windows-2025
+    timeout-minutes: 5
+    steps:
+      - name: Publish verified Windows ZIP to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+          VERSION: ${{ inputs.version }}
+          ARTIFACT_ID: ${{ needs.windows.outputs.artifact }}
+          ARTIFACT_DIGEST: ${{ needs.windows.outputs.digest }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $repo = $env:GITHUB_REPOSITORY
+          $tag = $env:VERSION
+          $name = 'StreamServer-Web-Windows-x64'
+          gh api "repos/$repo/actions/artifacts/$env:ARTIFACT_ID/zip" > "$name.zip"
+          $hash = (Get-FileHash -LiteralPath "$name.zip" -Algorithm SHA256).Hash
+          if ($hash -ne ($env:ARTIFACT_DIGEST -replace '^sha256:', '')) { throw 'Artifact SHA-256 mismatch.' }
+
+          # A retry after a failed upload may already have a tag for this commit.
+          $refs = @(gh api "repos/$repo/git/matching-refs/tags/$tag" --jq '.[].ref')
+          if ($refs -cnotcontains "refs/tags/$tag") {
+              gh api --method POST "repos/$repo/git/refs" -f "ref=refs/tags/$tag" -f "sha=$env:COMMIT" --silent
+          }
+          $commit = gh api "repos/$repo/commits/tags/$tag" --jq .sha
+          if ($commit -cne $env:COMMIT) { throw "$tag does not point to the tested commit." }
+
+          # Replaying an earlier run must not replace a newer Latest release.
+          $published = @(gh api "repos/$repo/releases?per_page=100" --paginate --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name')
+          if ($published -ccontains $tag) {
+              Write-Host "$tag already published."
+              exit 0
+          }
+          $latest = 'true'
+          foreach ($other in $published) {
+              if ($other -cmatch '^v[0-9]+\.[0-9]+\.[0-9]+$' -and [version]$other.Substring(1) -gt [version]$tag.Substring(1)) {
+                  $latest = 'false'
+                  break
+              }
+          }
+          $notes = '下载并解压 `StreamServer-Web-Windows-x64.zip`。如果 `PATH` 中已有 `ffmpeg.exe` 和 `ffprobe.exe`，无需复制。也可以将它们放在主程序旁，同目录版本优先。首次配置和升级说明见包内 `README.md`。'
+          gh release create $tag "$name.zip" --repo $repo --verify-tag "--latest=$latest" --title "StreamServer $tag" --notes $notes --generate-notes

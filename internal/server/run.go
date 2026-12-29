@@ -19,6 +19,8 @@ import (
 type Options struct {
 	BinDir, ConfigPath, CacheDir string
 	Listen, Encoder              string
+	Version                      string
+	NoUpdateCheck                bool
 }
 
 // Prefer a portable copy of each tool, then search PATH independently.
@@ -93,11 +95,14 @@ func Run(ctx context.Context, opts Options) error {
 		host = "127.0.0.1"
 	}
 	origin := "http://" + net.JoinHostPort(host, port)
-	fmt.Printf("StreamServer  ·  %s  ·  H.264  ·  %d workers\n直链管理页  %s/\n转码任务    %s/tasks\n服务状态    %s/health\n", selected, cfg.Workers, origin, origin, origin)
+	fmt.Printf("StreamServer %s  ·  %s  ·  H.264  ·  %d workers\n直链管理页  %s/\n转码任务    %s/tasks\n服务状态    %s/health\n", opts.Version, selected, cfg.Workers, origin, origin, origin)
 	if !net.ParseIP(host).IsLoopback() || ln.Addr().(*net.TCPAddr).IP.IsUnspecified() {
 		fmt.Println("注意：无身份验证，访问者可以浏览共享目录及生成直链。仅适用于可信网络。")
 	}
 	app.printShares()
 	fmt.Println("按 Ctrl+C 停止。")
+	if !opts.NoUpdateCheck {
+		go checkForUpdate(ctx, opts.Version, latestReleaseURL, os.Stdout)
+	}
 	return runHTTP(ctx, ln, app, file)
 }
