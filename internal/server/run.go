@@ -20,7 +20,7 @@ type Options struct {
 	BinDir, ConfigPath, CacheDir string
 	Listen, Encoder              string
 	Version                      string
-	NoUpdateCheck                bool
+	Ready                        func() error
 }
 
 // Prefer a portable copy of each tool, then search PATH independently.
@@ -101,8 +101,5 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	app.printShares()
 	fmt.Println("按 Ctrl+C 停止。")
-	if !opts.NoUpdateCheck {
-		go checkForUpdate(ctx, opts.Version, latestReleaseURL, os.Stdout)
-	}
-	return runHTTP(ctx, ln, app, file)
+	return runHTTP(ctx, ln, app, file, opts.Ready)
 }

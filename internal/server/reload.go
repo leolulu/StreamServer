@@ -120,7 +120,7 @@ func (f *localConfig) poll(ctx context.Context, l *liveServer) (net.Listener, er
 	return ln, nil
 }
 
-func runHTTP(ctx context.Context, ln net.Listener, app *server, file *localConfig) error {
+func runHTTP(ctx context.Context, ln net.Listener, app *server, file *localConfig, ready func() error) error {
 	var live liveServer
 	live.current.Store(app)
 	failed := make(chan error, 1)
@@ -139,6 +139,11 @@ func runHTTP(ctx context.Context, ln net.Listener, app *server, file *localConfi
 	}
 	active := start(ln)
 	defer func() { active.Close() }()
+	if ready != nil {
+		if err := ready(); err != nil {
+			return err
+		}
+	}
 	tick := time.NewTicker(600 * time.Millisecond)
 	defer tick.Stop()
 	for {

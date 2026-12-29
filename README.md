@@ -22,7 +22,15 @@ Windows 便携式按需转码服务。把 HLS 地址粘贴到支持原生 HLS �
 
 构建产物里的 `config.toml` 取自 `distribution/config.toml`，默认只共享同级 `media`。从源码直接运行时，先复制这份模板到主程序旁边，按需新建 `media`。个人配置保存在仓库根目录的 `config.toml`，该文件已加入 `.gitignore`。
 
-**更新提示**　正式版每次启动后在后台向 GitHub 查询一次最新正式版。发现新版时，命令行会显示当前版本、新版本和发布页链接。请从发布页下载 `StreamServer-Web-Windows-x64.zip`，程序不会自动下载或安装。网络不可用或 5 秒内没有查到结果时，服务照常运行。想跳过检查，可用 `StreamServer-Web.exe -no-update-check` 启动。
+## 更新程序
+
+Windows 正式版每次启动后在后台向 GitHub 查询一次最新正式版，最多等待 5 秒。发现新版时，控制台会显示版本号和发布页链接。在本机交互式控制台运行时，还会弹出确认窗口。选择「取消」或关闭窗口会继续使用当前版本。启动时加 `-no-update-check` 可跳过检查。
+
+选择「确定」后，控制台会显示下载进度。下载和校验期间服务照常运行。**安装时会直接中断所有串流和转码任务并重启服务**，无需再次确认。重启沿用原来的工作目录和启动参数，播放器可能需要重新打开直链。
+
+- 下载只取本项目 GitHub Release 的 `StreamServer-Web-Windows-x64.zip`。连接等待上限为 30 秒，连续 60 秒没有收到数据会中止本次下载。网络中断最多重试两次，下载总时限为 15 分钟。下载或 SHA-256 校验失败时，当前服务继续运行。
+- 安装只替换主程序，保留 `config.toml`、FFmpeg、FFprobe、缓存和媒体文件。程序在同级 `.streamserver-update` 目录中临时运行自身副本。新版无法启动时会尝试恢复旧版。正常重启后会清理临时文件，意外退出时遗留的文件会在下次成功启动时再次清理。
+- 无交互式控制台时只输出提示。使用 `v1.0.2` 及更早的版本、安装目录不可写或自动更新不可用时，可从[发布页](https://github.com/leolulu/StreamServer/releases/latest)下载 ZIP，停止服务后手动替换 `StreamServer-Web.exe`，保留个人配置。
 
 **从旧版升级时**，请删除 `config.toml` 的 `[defaults]` 中的 `audio` 行，保留 `audio_bitrate`。即使原值为 `"default"`，保留旧字段也会导致启动失败。播放链接仍支持 `audio` 参数。
 
@@ -151,6 +159,7 @@ FFprobe 在主视频轨上检测到 PQ（`smpte2084`）或 HLG（`arib-std-b67`�
 | `internal/server/web/` | 直链管理页和任务页的 HTML、CSS、JavaScript，编译时嵌入主程序 |
 | `internal/transcode/` | FFprobe 元数据、HLS 时间轴、FFmpeg 转码、字幕、HDR、任务调度和分段缓存 |
 | `internal/process/` | 系统相关的子进程管理、资源采样和文件锁 |
+| `internal/update/` | 版本检查、下载校验、Windows 更新确认、重启与回滚 |
 | `distribution/` | 配置模板、媒体目录说明、打包和发布版本计算脚本 |
 | `vendor/`、`notices/` | 随源码提供的 Go 依赖及组件许可说明 |
 
