@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -15,6 +16,36 @@ import (
 	"streamserver/internal/config"
 	"streamserver/internal/share"
 )
+
+func TestShareErrorsStayOnServer(t *testing.T) {
+	c := testConfig(t)
+	missing := filepath.Join(c.Shares["影片"], "未连接的磁盘")
+	c.Shares["离线"] = missing
+	app := newShareTestServer(t, c)
+	var output strings.Builder
+	previous := log.Writer()
+	log.SetOutput(&output)
+	defer log.SetOutput(previous)
+
+	body := shareRequest(t, app, "/_ui/list?path=离线", 503)
+	if strings.TrimSpace(body) != share.ErrUnavailable.Error() {
+		t.Fatalf("unexpected client detail: %q", body)
+	}
+	_, err := share.ReadDir(c.Shares, "离线")
+	var pathErr *os.PathError
+	if !errors.Is(err, share.ErrUnavailable) || !errors.As(err, &pathErr) {
+		t.Fatalf("lost underlying error: %v", err)
+	}
+	for _, detail := range []string{"浏览目录失败", missing, pathErr.Err.Error()} {
+		if !strings.Contains(output.String(), detail) {
+			t.Errorf("missing %q in console log: %s", detail, output.String())
+		}
+	}
+	body = shareRequest(t, app, "/_ui/media?path=影片/missing.mp4", 404)
+	if strings.Contains(body, "missing.mp4") || !strings.Contains(output.String(), "missing.mp4") {
+		t.Fatalf("unexpected error visibility: %s, log: %s", body, output.String())
+	}
+}
 
 func TestUnavailableSharesRecover(t *testing.T) {
 	dir := testConfig(t).Shares["影片"]
@@ -98,7 +129,7 @@ func TestSlowShareDoesNotBlockOthers(t *testing.T) {
 	// times out, further requests must still be bounded for this one root.
 	for i := 0; i < cap(slow.files); i++ {
 		go func() {
-			_, err := shareIO(t.Context(), slow, func() (int, error) { started <- true; <-release; return 1, nil })
+			_, err := shareIO(t.Context(), slow, "读取测试", func() (int, error) { started <- true; <-release; return 1, nil })
 			done <- err
 		}()
 	}

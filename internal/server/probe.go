@@ -2,6 +2,10 @@ package server
 
 import (
 	"context"
+	"errors"
+	"log"
+	"os/exec"
+	"strings"
 	"sync"
 	"time"
 
@@ -70,6 +74,15 @@ func (pc *probeCache) run(src share.File, call *probeCall, slots chan struct{}) 
 		<-slots
 	case <-ctx.Done():
 		call.err = ctx.Err()
+	}
+	// Log once per probe, including requests made from the management page.
+	if call.err != nil && !errors.Is(call.err, context.Canceled) {
+		var exit *exec.ExitError
+		if errors.As(call.err, &exit) && len(exit.Stderr) > 0 {
+			log.Printf("媒体探测失败 %q: %v, FFprobe: %.1024q", src.Path, call.err, strings.TrimSpace(string(exit.Stderr)))
+		} else {
+			log.Printf("媒体探测失败 %q: %v", src.Path, call.err)
+		}
 	}
 	pc.mu.Lock()
 	if call.err != nil {

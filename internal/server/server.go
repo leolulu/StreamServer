@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -125,7 +124,6 @@ func (s *server) playlist(w http.ResponseWriter, r *http.Request, name string) {
 	share := s.shareFor(relative)
 	info, err := s.probes.get(r.Context(), src, share.probes)
 	if err != nil {
-		log.Printf("媒体探测失败: %v", err)
 		http.Error(w, "无法获取视频信息或完整时长", 422)
 		return
 	}

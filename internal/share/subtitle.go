@@ -27,20 +27,13 @@ func SubtitleName(name string) bool {
 }
 
 // Sidecar only accepts a regular subtitle file next to the verified video.
-func Sidecar(video File, name string) (File, error) {
+func Sidecar(root string, video File, name string) (File, error) {
 	if !SubtitleName(name) {
 		return File{}, os.ErrNotExist
 	}
-	// video.Path is the canonical path verified against the current share.
-	dir := filepath.Dir(video.Path)
-	path := filepath.Join(dir, name)
-	st, err := os.Lstat(path)
-	if err != nil || !st.Mode().IsRegular() {
+	rel, err := filepath.Rel(root, filepath.Join(filepath.Dir(video.Path), name))
+	if err != nil || !filepath.IsLocal(rel) {
 		return File{}, os.ErrNotExist
 	}
-	real, err := filepath.EvalSymlinks(path)
-	if err != nil || filepath.Dir(real) != dir || !SubtitleName(filepath.Base(real)) {
-		return File{}, os.ErrNotExist
-	}
-	return fingerprint(real, st), nil
+	return regularFile(root, filepath.ToSlash(rel))
 }

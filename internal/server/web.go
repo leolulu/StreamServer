@@ -43,13 +43,9 @@ func (s *server) browse(name string) (browseResult, error) {
 			result.Items = append(result.Items, v)
 		}
 	} else {
-		dir, err := share.Directory(s.cfg.Shares, name)
+		entries, err := share.ReadDir(s.cfg.Shares, name)
 		if err != nil {
 			return result, err
-		}
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return result, share.ErrUnavailable
 		}
 		for _, e := range entries {
 			// Resolve the requested directory once. Ignore links at listing time and
@@ -139,7 +135,7 @@ func (s *server) web(w http.ResponseWriter, r *http.Request) bool {
 		if name == "" {
 			items, err = s.browse("")
 		} else {
-			items, err = shareIO(r.Context(), s.shareFor(name), func() (browseResult, error) { return s.browse(name) })
+			items, err = shareIO(r.Context(), s.shareFor(name), "浏览目录", func() (browseResult, error) { return s.browse(name) })
 		}
 		if err != nil {
 			shareError(w, err, 404, "目录不存在或不可访问")

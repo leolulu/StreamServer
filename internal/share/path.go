@@ -3,7 +3,10 @@ package share
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -23,62 +26,94 @@ func fingerprint(path string, st os.FileInfo) File {
 
 // Lookup resolves a media URL and captures the file identity used for caching.
 func Lookup(shares map[string]string, name string) (File, error) {
-	path, st, err := resolvePath(shares, name, false)
+	base, rel, ok := splitPath(shares, name)
+	if !ok || !MediaName(rel) {
+		return File{}, os.ErrNotExist
+	}
+	return regularFile(base, rel)
+}
+
+// ReadDir lists through the checked handle, without reopening a user-supplied path.
+func ReadDir(shares map[string]string, name string) ([]os.DirEntry, error) {
+	base, rel, ok := splitPath(shares, name)
+	if !ok {
+		return nil, os.ErrNotExist
+	}
+	dir, err := openDir(base, rel)
+	if err != nil {
+		return nil, err
+	}
+	defer dir.Close()
+	entries, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
+		return nil, fmt.Errorf("%w: 列举目录 %q: %w", ErrUnavailable, dir.Name(), err)
+	}
+	return entries, nil
+}
+
+// Validate the entire URL before touching a potentially offline share.
+func splitPath(shares map[string]string, name string) (string, string, bool) {
+	alias, rel, hasChild := strings.Cut(name, "/")
+	base, known := shares[alias]
+	if !hasChild {
+		return base, ".", known
+	}
+	if !known || strings.ContainsAny(rel, "\\:\x00\r\n") || !filepath.IsLocal(filepath.FromSlash(rel)) {
+		return "", "", false
+	}
+	for part := range strings.SplitSeq(rel, "/") {
+		if part == "" || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
+			return "", "", false
+		}
+	}
+	return base, rel, true
+}
+
+// The configured path is trusted. Let Windows follow junctions in it, including
+// those resolved by the SMB server. Below that point only accept real directories:
+// FFmpeg will later reopen the path by name, outside of os.Root.
+func openDir(base, rel string) (*os.Root, error) {
+	dir, err := os.OpenRoot(base)
+	if err != nil {
+		return nil, fmt.Errorf("%w: 打开共享根目录: %w", ErrUnavailable, err)
+	}
+	if rel == "." {
+		return dir, nil
+	}
+	for part := range strings.SplitSeq(rel, "/") {
+		st, err := dir.Lstat(part)
+		if err != nil {
+			dir.Close()
+			return nil, fmt.Errorf("检查子目录 %q: %w", dir.Name(), err)
+		}
+		if !st.IsDir() {
+			dir.Close()
+			return nil, os.ErrNotExist
+		}
+		next, err := dir.OpenRoot(part)
+		dir.Close()
+		if err != nil {
+			return nil, fmt.Errorf("%w: 打开子目录 %q: %w", ErrUnavailable, dir.Name(), err)
+		}
+		dir = next
+	}
+	return dir, nil
+}
+
+func regularFile(base, rel string) (File, error) {
+	dir, err := openDir(base, path.Dir(rel))
 	if err != nil {
 		return File{}, err
 	}
-	return fingerprint(path, st), nil
-}
-
-// Directory checks every path component before allowing a directory listing.
-func Directory(shares map[string]string, name string) (string, error) {
-	path, _, err := resolvePath(shares, name, true)
-	return path, err
-}
-
-func resolvePath(shares map[string]string, name string, directory bool) (string, os.FileInfo, error) {
-	alias, rel, hasChild := strings.Cut(name, "/")
-	root, known := shares[alias]
-	if !known || (!hasChild && !directory) {
-		return "", nil, os.ErrNotExist
-	}
-	if hasChild {
-		if strings.ContainsAny(rel, "\\:\x00") || !filepath.IsLocal(filepath.FromSlash(rel)) {
-			return "", nil, os.ErrNotExist
-		}
-		for _, part := range strings.Split(rel, "/") {
-			if part == "" || part == "." || part == ".." || strings.HasSuffix(part, ".") || strings.HasSuffix(part, " ") {
-				return "", nil, os.ErrNotExist
-			}
-		}
-	}
-	root, err := filepath.EvalSymlinks(root)
+	defer dir.Close()
+	st, err := dir.Lstat(path.Base(rel))
 	if err != nil {
-		return "", nil, ErrUnavailable
+		return File{}, fmt.Errorf("检查文件 %q: %w", dir.Name(), err)
 	}
-	st, err := os.Stat(root)
-	if err != nil || !st.IsDir() {
-		return "", nil, ErrUnavailable
+	if !st.Mode().IsRegular() {
+		return File{}, os.ErrNotExist
 	}
-	if !hasChild {
-		return root, st, nil
-	}
-	full, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(rel)))
-	if err != nil {
-		return "", nil, os.ErrNotExist
-	}
-	within, err := filepath.Rel(root, full)
-	if err != nil || !filepath.IsLocal(within) {
-		return "", nil, os.ErrNotExist
-	}
-	if !directory && !MediaName(full) {
-		return "", nil, os.ErrNotExist
-	}
-	st, err = os.Stat(full)
-	if err != nil || (directory && !st.IsDir()) || (!directory && !st.Mode().IsRegular()) {
-		return "", nil, os.ErrNotExist
-	}
-	return full, st, nil
+	return fingerprint(filepath.Join(base, filepath.FromSlash(rel)), st), nil
 }
 
 func MediaName(name string) bool {

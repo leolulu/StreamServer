@@ -67,14 +67,22 @@ func TestPathOnlyShares(t *testing.T) {
 		if id == "" || strings.ContainsAny(id, "/\\:#%?") || reversed.ShareLabel(id) != path {
 			t.Errorf("invalid or unstable key for %s", path)
 		}
-		// Windows may spell the temporary directory differently from its resolved path.
-		want, err := filepath.EvalSymlinks(filepath.Join(path, "同名.mkv"))
+		// Windows may use different spellings for the same temporary directory.
+		wantPath := filepath.Join(path, "同名.mkv")
+		want, err := os.Stat(wantPath)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got, err := share.Lookup(reversed.Shares, id+"/同名.mkv")
-		if err != nil || got.Path != want {
-			t.Errorf("lookup %q: got %q, want %q, err %v", id, got.Path, want, err)
+		if err != nil {
+			t.Fatalf("lookup %q: %v", id, err)
+		}
+		actual, err := os.Stat(got.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !os.SameFile(actual, want) {
+			t.Errorf("lookup %q: got %q, want %q", id, got.Path, wantPath)
 		}
 		if _, err := share.Lookup(reversed.Shares, path+"/同名.mkv"); err == nil {
 			t.Error("accepted raw system path as URL")
